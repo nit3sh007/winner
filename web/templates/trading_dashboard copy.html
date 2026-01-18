@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .metric-card {
+            border-left: 4px solid #007bff;
+            margin-bottom: 20px;
+            transition: transform 0.2s;
+        }
+        .metric-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .metric-value {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        .metric-label {
+            color: #6c757d;
+            font-size: 14px;
+        }
+        .position-card {
+            border-left: 4px solid #28a745;
+            transition: all 0.3s;
+        }
+        .position-card.short {
+            border-left-color: #dc3545;
+        }
+        .position-card:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .order-card {
+            border-left: 4px solid #ffc107;
+        }
+        .status-running {
+            color: #28a745;
+        }
+        .status-stopped {
+            color: #dc3545;
+        }
+        .chart-container {
+            height: 300px;
+            margin-bottom: 30px;
+        }
+        .control-panel {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+        }
+        .control-panel .btn {
+            margin: 2px;
+        }
+        .performance-card {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border-radius: 15px;
+        }
+        .equity-card {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            border-radius: 15px;
+        }
+        .activity-row:hover {
+            background-color: #f8f9fa;
+        }
+        .badge-custom {
+            font-size: 0.75em;
+        }
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        .loading-spinner {
+            display: none;
+        }
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .status-indicator.running {
+            background-color: #28a745;
+            animation: pulse 2s infinite;
+        }
+        .status-indicator.stopped {
+            background-color: #dc3545;
+        }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="mt-4 mb-4">
+                    <i class="fas fa-chart-line"></i> Trading Dashboard
+                </h1>
+            </div>
+        </div>
+
+        <!-- Control Panel -->
+        <div class="row">
+            <div class="col-12">
+                <div class="control-panel">
+                    <div class="row align-items-center">
+                        <div class="col-md-6">
+                            <h5 class="mb-3">
+                                <i class="fas fa-cogs"></i> Engine Control
+                            </h5>
+                            <div class="btn-group" role="group">
+                                <button id="startBtn" class="btn btn-success">
+                                    <i class="fas fa-play"></i> Start
+                                </button>
+                                <button id="stopBtn" class="btn btn-warning">
+                                    <i class="fas fa-stop"></i> Stop
+                                </button>
+                                <button id="emergencyBtn" class="btn btn-danger">
+                                    <i class="fas fa-exclamation-triangle"></i> Emergency Stop
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-6 text-end">
+                            <div class="mb-2">
+                                <span class="status-indicator stopped" id="statusIndicator"></span>
+                                <strong id="engineStatus">STOPPED</strong>
+                            </div>
+                            <div>
+                                <small id="lastUpdate">Last update: --</small>
+                            </div>
+                            <div class="mt-2">
+                                <small id="engineStartTime">Started: --</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trading Configuration -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-cog"></i> Trading Configuration</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h6>Selected Symbols</h6>
+                                <div id="selectedSymbols" class="d-flex flex-wrap">
+                                    <div class="loading-spinner">
+                                        <div class="spinner-border spinner-border-sm text-primary" role="status">
+                                            <span class="visually-hidden">Loading...</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <h6>Engine Details</h6>
+                                <div>
+                                    <span id="engineStatusDetail" class="badge bg-secondary">Not Initialized</span>
+                                </div>
+                                <div class="mt-2">
+                                    <small id="engineStats">Signals: 0 | Trades: 0 | Errors: 0</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Portfolio Metrics -->
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="metric-value" id="currentBalance">$0.00</div>
+                                <div class="metric-label">Current Balance</div>
+                            </div>
+                            <div class="text-end">
+                                <i class="fas fa-wallet fa-2x text-primary"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="metric-value" id="equity">$0.00</div>
+                                <div class="metric-label">Total Equity</div>
+                            </div>
+                            <div class="text-end">
+                                <i class="fas fa-chart-pie fa-2x text-success"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="metric-value" id="totalReturn">0.00%</div>
+                                <div class="metric-label">Total Return</div>
+                            </div>
+                            <div class="text-end">
+                                <i class="fas fa-percentage fa-2x text-info"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card metric-card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <div class="metric-value" id="unrealizedPnl">$0.00</div>
+                                <div class="metric-label">Unrealized P&L</div>
+                            </div>
+                            <div class="text-end">
+                                <i class="fas fa-coins fa-2x text-warning"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Performance Metrics -->
+        <div class="row mt-4">
+            <div class="col-md-3">
+                <div class="card performance-card">
+                    <div class="card-body">
+                        <div class="metric-value" id="winRate">0%</div>
+                        <div class="metric-label">Win Rate</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card performance-card">
+                    <div class="card-body">
+                        <div class="metric-value" id="profitFactor">0.00</div>
+                        <div class="metric-label">Profit Factor</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card performance-card">
+                    <div class="card-body">
+                        <div class="metric-value" id="totalTrades">0</div>
+                        <div class="metric-label">Total Trades</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card performance-card">
+                    <div class="card-body">
+                        <div class="metric-value" id="dailyPnl">$0.00</div>
+                        <div class="metric-label">Daily P&L</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Row -->
+        <div class="row mt-4">
+            <div class="col-md-8">
+                <div class="card equity-card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-area"></i> Equity Curve</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="equityChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-chart-donut"></i> Performance Distribution</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="performanceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Positions and Orders -->
+        <div class="row mt-4">
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="fas fa-briefcase"></i> Open Positions</h5>
+                        <span class="badge bg-primary" id="positionCount">0</span>
+                    </div>
+                    <div class="card-body">
+                        <div id="positionsList">
+                            <div class="text-center text-muted">
+                                <i class="fas fa-info-circle"></i> No open positions
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5><i class="fas fa-list"></i> Open Orders</h5>
+                        <span class="badge bg-warning" id="orderCount">0</span>
+                    </div>
+                    <div class="card-body">
+                        <div id="ordersList">
+                            <div class="text-center text-muted">
+                                <i class="fas fa-info-circle"></i> No open orders
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="row mt-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5><i class="fas fa-history"></i> Recent Activity</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-sm table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Time</th>
+                                        <th>Symbol</th>
+                                        <th>Action</th>
+                                        <th>Price</th>
+                                        <th>P&L</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="activityTable">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-muted">
+                                            <i class="fas fa-info-circle"></i> No recent activity
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div id="notificationContainer"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Global variables
+        let equityChart = null;
+        let performanceChart = null;
+        let updateInterval = null;
+        let dashboardUpdateInterval = null;
+
+        // Initialize dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCharts();
+            setupEventListeners();
+            startDataRefresh();
+        });
+
+        // Initialize charts
+        function initializeCharts() {
+            // Equity Chart
+            const equityCtx = document.getElementById('equityChart').getContext('2d');
+            equityChart = new Chart(equityCtx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Equity',
+                        data: [],
+                        borderColor: 'rgb(255, 255, 255)',
+                        backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                        tension: 0.1,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: 'white'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: 'white'
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                color: 'white'
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.1)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Performance Chart
+            const performanceCtx = document.getElementById('performanceChart').getContext('2d');
+            performanceChart = new Chart(performanceCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Winning Trades', 'Losing Trades'],
+                    datasets: [{
+                        data: [0, 0],
+                        backgroundColor: [
+                            'rgba(40, 167, 69, 0.8)',
+                            'rgba(220, 53, 69, 0.8)'
+                        ],
+                        borderColor: [
+                            'rgba(40, 167, 69, 1)',
+                            'rgba(220, 53, 69, 1)'
+                        ],
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: 'white',
+                                padding: 20
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Setup event listeners
+        function setupEventListeners() {
+            document.getElementById('startBtn').addEventListener('click', startTrading);
+            document.getElementById('stopBtn').addEventListener('click', stopTrading);
+            document.getElementById('emergencyBtn').addEventListener('click', emergencyStop);
+        }
+
+// Replace the existing JavaScript functions with these corrected versions
+
+        // Start trading
+        async function startTrading() {
+            try {
+                const response = await fetch('/api/trading/engine/start', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification('Trading engine started', 'success');
+                    updateStatus();
+                    updateDashboard(); // Refresh dashboard after starting
+                } else {
+                    showNotification(result.message || 'Error starting trading engine', 'error');
+                }
+            } catch (error) {
+                console.error('Error starting trading engine:', error);
+                showNotification('Error starting trading engine', 'error');
+            }
+        }
+
+        // Stop trading
+        async function stopTrading() {
+            try {
+                const response = await fetch('/api/trading/engine/stop', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification('Trading engine stopped', 'warning');
+                    updateStatus();
+                    updateDashboard(); // Refresh dashboard after stopping
+                } else {
+                    showNotification(result.message || 'Error stopping trading engine', 'error');
+                }
+            } catch (error) {
+                console.error('Error stopping trading engine:', error);
+                showNotification('Error stopping trading engine', 'error');
+            }
+        }
+
+        // Emergency stop
+        async function emergencyStop() {
+            if (!confirm('Are you sure you want to emergency stop? This will close all positions!')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/trading/engine/emergency_stop', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    showNotification('Emergency stop completed', 'danger');
+                    updateStatus();
+                    updateDashboard(); // Refresh dashboard after emergency stop
+                } else {
+                    showNotification(result.message || 'Error during emergency stop', 'error');
+                }
+            } catch (error) {
+                console.error('Error during emergency stop:', error);
+                showNotification('Error during emergency stop', 'error');
+            }
+        }
+
+        // Update dashboard data with better error handling
+        async function updateDashboard() {
+            try {
+                const response = await fetch('/api/trading/detailed_status');
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const data = await response.json();
+                
+                // Update all dashboard components with null checks
+                updatePortfolioMetrics(data.portfolio || {});
+                updatePerformanceMetrics(data.performance || {});
+                updatePositions(data.positions || []);
+                updateOrders(data.orders || []);
+                updateActivityTable(data.position_history || [], data.trade_history || []);
+                updateEquityChart(data.equity_curve || []);
+                updateEngineDetails(data);
+                
+                // Update last update time
+                document.getElementById('lastUpdate').textContent = `Last update: ${new Date().toLocaleTimeString()}`;
+                
+            } catch (error) {
+                console.error('Error updating dashboard:', error);
+                // Don't show notification for every update error to avoid spam
+            }
+        }
+
+        // Update portfolio metrics with better error handling
+        function updatePortfolioMetrics(portfolio) {
+            try {
+                // Handle the new account structure from get_account_summary
+                if (portfolio.balance) {
+                    const balance = portfolio.balance;
+                    document.getElementById('currentBalance').textContent = `$${(balance.current_balance || 0).toFixed(2)}`;
+                    document.getElementById('equity').textContent = `$${(balance.total_balance || 0).toFixed(2)}`;
+                    
+                    // Calculate total return based on initial balance
+                    const totalReturn = balance.initial_balance > 0 ? 
+                        ((balance.total_balance / balance.initial_balance) - 1) * 100 : 0;
+                    document.getElementById('totalReturn').textContent = `${totalReturn.toFixed(2)}%`;
+                    
+                    // Update unrealized P&L
+                    document.getElementById('unrealizedPnl').textContent = `$${(balance.balance_change || 0).toFixed(2)}`;
+                    
+                    // Color code P&L
+                    const pnlElement = document.getElementById('unrealizedPnl');
+                    pnlElement.style.color = (balance.balance_change || 0) >= 0 ? '#28a745' : '#dc3545';
+                    
+                    // Color code total return
+                    const returnElement = document.getElementById('totalReturn');
+                    returnElement.style.color = totalReturn >= 0 ? '#28a745' : '#dc3545';
+                } else {
+                    // Fallback to original portfolio data structure
+                    document.getElementById('currentBalance').textContent = `$${(portfolio.current_balance || 0).toFixed(2)}`;
+                    document.getElementById('equity').textContent = `$${(portfolio.equity || 0).toFixed(2)}`;
+                    document.getElementById('totalReturn').textContent = `${((portfolio.total_return || 0) * 100).toFixed(2)}%`;
+                    document.getElementById('unrealizedPnl').textContent = `$${(portfolio.unrealized_pnl || 0).toFixed(2)}`;
+                    
+                    // Color coding
+                    const pnlElement = document.getElementById('unrealizedPnl');
+                    pnlElement.style.color = (portfolio.unrealized_pnl || 0) >= 0 ? '#28a745' : '#dc3545';
+                }
+            } catch (error) {
+                console.error('Error updating portfolio metrics:', error);
+            }
+        }
+
+        // Update positions display
+        function updatePositions(positions) {
+            const positionsList = document.getElementById('positionsList');
+            const positionCount = document.getElementById('positionCount');
+            
+            positionCount.textContent = positions.length;
+            
+            if (positions.length === 0) {
+                positionsList.innerHTML = '<div class="text-center text-muted"><i class="fas fa-info-circle"></i> No open positions</div>';
+                return;
+            }
+            
+            let html = '';
+            positions.forEach(position => {
+                const pnlClass = position.unrealized_pnl >= 0 ? 'text-success' : 'text-danger';
+                const positionClass = position.side === 'BUY' ? '' : 'short';
+                const pnlPercent = position.entry_price > 0 ? 
+                    ((position.current_price - position.entry_price) / position.entry_price * 100).toFixed(2) : '0.00';
+                
+                html += `
+                    <div class="card position-card ${positionClass} mb-2">
+                        <div class="card-body p-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>${position.symbol}</strong>
+                                    <span class="badge bg-${position.side === 'BUY' ? 'success' : 'danger'} ms-2">${position.side}</span>
+                                </div>
+                                <div class="text-end">
+                                    <div class="${pnlClass}">$${position.unrealized_pnl.toFixed(2)} (${pnlPercent}%)</div>
+                                    <small>${position.quantity.toFixed(4)} @ ${position.entry_price.toFixed(4)}</small>
+                                </div>
+                            </div>
+                            <div class="mt-2 d-flex justify-content-between">
+                                <small>Current: $${position.current_price.toFixed(4)}</small>
+                                <button class="btn btn-sm btn-outline-danger" onclick="closePosition('${position.symbol}')">
+                                    <i class="fas fa-times"></i> Close
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            positionsList.innerHTML = html;
+        }
+
+        // Update orders display
+        function updateOrders(orders) {
+            const ordersList = document.getElementById('ordersList');
+            const orderCount = document.getElementById('orderCount');
+            
+            orderCount.textContent = orders.length;
+            
+            if (orders.length === 0) {
+                ordersList.innerHTML = '<div class="text-center text-muted"><i class="fas fa-info-circle"></i> No open orders</div>';
+                return;
+            }
+            
+            let html = '';
+            orders.forEach(order => {
+                html += `
+                    <div class="card order-card mb-2">
+                        <div class="card-body p-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong>${order.symbol}</strong>
+                                    <span class="badge bg-warning ms-2">${order.type}</span>
+                                    <span class="badge bg-${order.side === 'BUY' ? 'success' : 'danger'} ms-2">${order.side}</span>
+                                </div>
+                                <div class="text-end">
+                                    <div>${order.quantity.toFixed(4)}</div>
+                                    <small>@ ${order.price.toFixed(4)}</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            ordersList.innerHTML = html;
+        }
+
+        // Update activity table
+        function updateActivityTable(positionHistory, tradeHistory) {
+            const activityTable = document.getElementById('activityTable');
+            
+            // Combine and sort activity
+            const activity = [];
+            
+            // Add position history
+            positionHistory.forEach(position => {
+                if (position.close_time) {
+                    activity.push({
+                        time: position.close_time,
+                        symbol: position.symbol,
+                        action: `CLOSE ${position.side}`,
+                        price: position.close_price,
+                        pnl: position.realized_pnl,
+                        status: 'completed'
+                    });
+                }
+            });
+            
+            // Add trade history
+            tradeHistory.forEach(trade => {
+                activity.push({
+                    time: trade.timestamp,
+                    symbol: trade.symbol,
+                    action: `TRADE ${trade.side}`,
+                    price: trade.exit_price,
+                    pnl: trade.pnl,
+                    status: 'completed'
+                });
+            });
+            
+            // Sort by time (most recent first)
+            activity.sort((a, b) => new Date(b.time) - new Date(a.time));
+            
+            // Show only last 10 activities
+            const recentActivity = activity.slice(0, 10);
+            
+            if (recentActivity.length === 0) {
+                activityTable.innerHTML = '<tr><td colspan="6" class="text-center text-muted"><i class="fas fa-info-circle"></i> No recent activity</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            recentActivity.forEach(item => {
+                const pnlClass = item.pnl >= 0 ? 'text-success' : 'text-danger';
+                const timeStr = new Date(item.time).toLocaleTimeString();
+                
+                html += `
+                    <tr class="activity-row">
+                        <td>${timeStr}</td>
+                        <td>${item.symbol}</td>
+                        <td>${item.action}</td>
+                        <td>$${item.price.toFixed(4)}</td>
+                        <td class="${pnlClass}">${item.pnl !== 0 ? `$${item.pnl.toFixed(2)}` : '-'}</td>
+                        <td><span class="badge bg-success">${item.status}</span></td>
+                    </tr>
+                `;
+            });
+            
+            activityTable.innerHTML = html;
+        }
+
+        // Update equity chart
+        function updateEquityChart(equityCurve) {
+            if (!equityCurve || equityCurve.length === 0) return;
+            
+            equityChart.data.labels = equityCurve.map(point => {
+                const date = new Date(point.timestamp);
+                return date.toLocaleDateString();
+            });
+            equityChart.data.datasets[0].data = equityCurve.map(point => point.total_equity);
+            equityChart.update();
+        }
+
+        // Update engine details
+        function updateEngineDetails(data) {
+            // Update selected symbols
+            if (data.symbols && data.symbols.length > 0) {
+                const symbolsContainer = document.getElementById('selectedSymbols');
+                symbolsContainer.innerHTML = '';
+                
+                data.symbols.forEach(symbol => {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge bg-primary me-2 mb-2 badge-custom';
+                    badge.textContent = symbol;
+                    symbolsContainer.appendChild(badge);
+                });
+            }
+            
+            // Update engine detail status
+            if (data.running && data.stats && data.stats.start_time) {
+                document.getElementById('engineStatusDetail').textContent = 'RUNNING';
+                document.getElementById('engineStatusDetail').className = 'badge bg-success';
+                document.getElementById('engineStartTime').textContent = 
+                    `Started: ${new Date(data.stats.start_time).toLocaleString()}`;
+                
+                // Update status indicator
+                const statusIndicator = document.getElementById('statusIndicator');
+                statusIndicator.className = 'status-indicator running';
+            } else {
+                document.getElementById('engineStatusDetail').textContent = 'STOPPED';
+                document.getElementById('engineStatusDetail').className = 'badge bg-secondary';
+                document.getElementById('engineStartTime').textContent = 'Started: --';
+                
+                // Update status indicator
+                const statusIndicator = document.getElementById('statusIndicator');
+                statusIndicator.className = 'status-indicator stopped';
+            }
+            
+            // Update engine stats
+            if (data.stats) {
+                document.getElementById('engineStats').textContent = 
+                    `Signals: ${data.stats.signals_processed} | Trades: ${data.stats.trades_executed} | Errors: ${data.stats.errors}`;
+            }
+            
+            // Update engine status
+            document.getElementById('engineStatus').textContent = data.running ? 'RUNNING' : 'STOPPED';
+            document.getElementById('engineStatus').className = data.running ? 'status-running' : 'status-stopped';
+        }
+
+        // Close position
+        async function closePosition(symbol) {
+            if (!confirm(`Are you sure you want to close the position for ${symbol}?`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/trading/close_position', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        symbol: symbol,
+                        reason: 'Manual close'
+                    })
+                });
+                
+                const result = await response.json();
+                
+                if (result.status === 'success') {
+                    showNotification(`Position for ${symbol} closed`, 'success');
+                    updateDashboard();
+                } else {
+                    showNotification(result.message, 'error');
+                }
+            } catch (error) {
+                showNotification('Error closing position', 'error');
+            }
+        }
+
+        // Show notification
+        function showNotification(message, type) {
+            const alertClass = {
+                'success': 'alert-success',
+                'error': 'alert-danger',
+                'warning': 'alert-warning',
+                'info': 'alert-info'
+            }[type] || 'alert-info';
+            
+            const notification = document.createElement('div');
+            notification.className = `alert ${alertClass} alert-dismissible fade show position-fixed`;
+            notification.style.cssText = 'top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+            notification.innerHTML = `
+                ${message}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            `;
+            
+            document.getElementById('notificationContainer').appendChild(notification);
+            
+            // Auto-remove after 5 seconds
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+        }
+
+        // Update engine status
+        async function updateStatus() {
+            fetch('/api/trading/engine/status')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('engineStatus').textContent = data.running ? 'RUNNING' : 'STOPPED';
+                    document.getElementById('engineStatus').className = data.running ? 'status-running' : 'status-stopped';
+                    
+                    // Update status indicator
+                    const statusIndicator = document.getElementById('statusIndicator');
+                    statusIndicator.className = data.running ? 'status-indicator running' : 'status-indicator stopped';
+                });
+        }
+
+        // Start data refresh
+        function startDataRefresh() {
+            updateDashboard(); // Initial update
+            dashboardUpdateInterval = setInterval(updateDashboard, 5000); // Update every 5 seconds
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', function() {
+            if (dashboardUpdateInterval) {
+                clearInterval(dashboardUpdateInterval);
+            }
+        });
+    </script>
+</body>
+</html>

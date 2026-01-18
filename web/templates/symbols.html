@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Symbols - Crypto Trading System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            background: #10b981;
+            color: white;
+        }
+
+        .symbols-container {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .symbols-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        .symbols-header h2 {
+            color: #333;
+            font-size: 1.8em;
+        }
+
+        .selected-count {
+            background: #667eea;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+        }
+
+        .symbol-section {
+            margin-bottom: 30px;
+        }
+
+        .category-title {
+            color: #667eea;
+            font-size: 1.3em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 5px;
+        }
+
+        .symbol-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .symbol-item {
+            padding: 20px;
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s;
+            font-weight: 600;
+            font-size: 1.1em;
+        }
+
+        .symbol-item:hover {
+            border-color: #667eea;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.2);
+        }
+
+        .symbol-item.selected {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 30px;
+        }
+
+        button {
+            padding: 15px 40px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #4b5563;
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        .message.error {
+            background: #fee;
+            color: #c00;
+        }
+
+        .message.success {
+            background: #efe;
+            color: #0a0;
+        }
+
+        .info-box {
+            background: #eff6ff;
+            border: 1px solid #3b82f6;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+
+        .info-box p {
+            color: #1e40af;
+            margin: 5px 0;
+        }
+
+        .stopping-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .stopping-message {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 400px;
+        }
+
+        .stopping-message h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .stopping-message p {
+            margin-bottom: 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Select Trading Symbols</h1>
+            <span class="status-badge">Authenticated</span>
+        </div>
+
+        <div class="symbols-container">
+            <div class="symbols-header">
+                <h2>Choose Trading Pairs</h2>
+                <div class="selected-count">
+                    Selected: <span id="selectedCount">0</span> symbols
+                </div>
+            </div>
+
+            <div class="info-box">
+                <p><strong>Available Symbols:</strong> These are the pre-configured trading pairs for your system</p>
+            </div>
+
+            <div class="symbol-section">
+                <div class="category-title">📊 Available Trading Symbols</div>
+                <div id="symbolGrid" class="symbol-grid"></div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn-secondary" onclick="goBack()">Back</button>
+                <button id="confirmBtn" class="btn-primary" onclick="confirmSymbols()" disabled>
+                    Confirm Selection
+                </button>
+            </div>
+
+            <div id="message" class="message"></div>
+        </div>
+    </div>
+
+    <div id="stoppingOverlay" class="stopping-overlay" style="display: none;">
+        <div class="stopping-message">
+            <h3>Stopping Trading System</h3>
+            <p>Please wait while we stop the current trading session...</p>
+            <div class="loading"></div>
+        </div>
+    </div>
+
+    <script>
+        let selectedSymbols = [];
+        let isInitialized = false;
+
+        async function stopTradingSystem() {
+            try {
+                const response = await fetch('/api/trading/stop', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+
+                const result = await response.json();
+                
+                // If the system was already stopped, that's fine
+                if (result.success || (result.error && result.error.includes('System not running'))) {
+                    return true;
+                } else {
+                    console.error('Error stopping trading:', result.error);
+                    return false;
+                }
+            } catch (error) {
+                console.error('Error stopping trading:', error);
+                return false;
+            }
+        }
+
+        async function loadSymbols() {
+            try {
+                const response = await fetch('/api/symbols/available');
+                const data = await response.json();
+
+                const symbolGrid = document.getElementById('symbolGrid');
+                symbolGrid.innerHTML = '';
+
+                // Add all available symbols (only your configured ones)
+                data.popular.forEach(symbol => {
+                    addSymbolToGrid(symbol, symbolGrid);
+                });
+            } catch (error) {
+                showMessage('Error loading symbols: ' + error.message, 'error');
+            }
+        }
+
+        function addSymbolToGrid(symbol, container) {
+            const div = document.createElement('div');
+            div.className = 'symbol-item';
+            div.textContent = symbol;
+            div.dataset.symbol = symbol;
+            div.onclick = () => toggleSymbol(symbol, div);
+            container.appendChild(div);
+        }
+
+        function toggleSymbol(symbol, element) {
+            const index = selectedSymbols.indexOf(symbol);
+            if (index > -1) {
+                selectedSymbols.splice(index, 1);
+                element.classList.remove('selected');
+            } else {
+                selectedSymbols.push(symbol);
+                element.classList.add('selected');
+            }
+
+            document.getElementById('selectedCount').textContent = selectedSymbols.length;
+            document.getElementById('confirmBtn').disabled = selectedSymbols.length === 0;
+        }
+
+        async function confirmSymbols() {
+            if (selectedSymbols.length === 0) {
+                showMessage('Please select at least one symbol', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('confirmBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="loading"></span> Confirming...';
+
+            try {
+                // First, clear any existing signals
+                const clearResponse = await fetch('/api/signals/clear', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                });
+
+                const clearResult = await clearResponse.json();
+                if (!clearResult.success) {
+                    console.error('Warning: Could not clear signals:', clearResult.error);
+                }
+
+                // Then select the new symbols
+                const response = await fetch('/api/symbols/select', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({symbols: selectedSymbols})
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    showMessage(`Selected ${result.symbols.length} symbols successfully!`, 'success');
+                    
+                    // Redirect to dashboard after delay
+                    setTimeout(() => {
+                        window.location.href = '/dashboard';
+                    }, 2000);
+                } else {
+                    showMessage(result.error || 'Error selecting symbols', 'error');
+                    btn.disabled = false;
+                    btn.textContent = 'Confirm Selection';
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+                btn.disabled = false;
+                btn.textContent = 'Confirm Selection';
+            }
+        }
+
+
+
+        function goBack() {
+            window.location.href = '/';
+        }
+
+        function showMessage(text, type) {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message ${type}`;
+            messageEl.style.display = 'block';
+            
+            setTimeout(() => {
+                messageEl.style.display = 'none';
+            }, 5000);
+        }
+
+        // Initialize page
+        window.onload = async () => {
+            // Show stopping overlay
+            document.getElementById('stoppingOverlay').style.display = 'flex';
+            
+            // Stop any running trading system
+            await stopTradingSystem();
+            
+            // Hide stopping overlay
+            document.getElementById('stoppingOverlay').style.display = 'none';
+            
+            // Load symbols
+            loadSymbols();
+            
+            isInitialized = true;
+        };
+    </script>
+</body>
+</html>
